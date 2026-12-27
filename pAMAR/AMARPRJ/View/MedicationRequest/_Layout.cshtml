@@ -1,0 +1,239 @@
+﻿<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" name="viewport">
+    <link href="~/favicon.ico" rel="shortcut icon" type="image/x-icon">
+    <title>@ViewBag.Title - سامانه توزیع داروی پرسنل</title>
+
+
+
+    <!-- Bootstrap 5 RTL & FontAwesome 6 -->
+
+    <link href="~/Content/Lib/bootstrap-5.3.2-dist/css/bootstrap.rtl.min.css" rel="stylesheet" />
+
+    <link href="~/Content/fonts/fontawesome-free-6.5.1-web/css/all.min.css" rel="stylesheet" />
+
+
+    <link href="~/Content/AbidiTheme/style/menu.css" rel="stylesheet" />
+    <link href="~/Content/viewfiles/css/MedicationReques.css?101" rel="stylesheet" />
+</head>
+<body>
+    <script src="~/bower_components/jquery/dist/jquery.js"></script>
+    <script src="~/bower_components/jquery-ui/jquery-ui-1.12.1.js"></script>
+    <script src="~/Content/menu/js/main.js"></script>
+
+    <hidden-content>
+        @Html.Hidden("urlPrj", Url.Action("", ""))
+    </hidden-content>
+
+    <navbar>
+        <div class="row" id="menu-container">
+            @Html.Partial("_Menu")
+        </div>
+    </navbar>
+    <!-- Header Navigation -->
+    <nav class="navbar navbar-expand-lg medication-navbar" dir="rtl">
+
+        <div class="container-fluid d-lg-flex justify-content-lg-between">
+
+            <a class="navbar-brand"
+               href="@Url.Action("Index", "MedicationRequest")">
+
+                <span class="medication-brand-icon">
+                    <i class="fa-solid fa-pills"></i>
+                </span>
+
+                <span>سامانه توزیع دارو   </span>
+
+            </a>
+            <button class="navbar-toggler"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#mainNav"
+                    aria-controls="mainNav"
+                    aria-expanded="false"
+                    aria-label="نمایش منو">
+
+                <i class="fa-solid fa-bars"></i>
+
+            </button>
+
+
+
+            <div class="collapse navbar-collapse" id="mainNav">
+
+                @{
+                    var currentAction =
+                        ViewContext.RouteData.Values["action"] != null
+                        ? ViewContext.RouteData.Values["action"].ToString()
+                        : "";
+
+                    var authUserName =
+                        (User != null &&
+                         User.Identity != null &&
+                         !string.IsNullOrEmpty(User.Identity.Name))
+                        ? User.Identity.Name
+                        : "";
+
+                    var displayUserName =
+                        !string.IsNullOrEmpty(authUserName)
+                        ? authUserName
+                        : "کاربر سیستم";
+
+                    bool canWarehouse =
+                        AMARPRJ.Controllers.MedicationRequestController
+                        .CheckUserAccess(
+                            "MedicationRequest_Warehouse",
+                            authUserName
+                        );
+
+                    bool canSecretariat =
+                        AMARPRJ.Controllers.MedicationRequestController
+                        .CheckUserAccess(
+                            "MedicationRequest_Secretariat",
+                            authUserName
+                        );
+                }
+
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+
+                    @if (canWarehouse)
+                    {
+                        <li class="nav-item">
+                            <a class="nav-link @(currentAction == "Warehouse" ? "active" : "")"
+                               href="@Url.Action("Warehouse", "MedicationRequest")">
+
+                                <i class="fa-solid fa-warehouse"></i>
+                                <span>کارتابل انباردار</span>
+
+                            </a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link @(currentAction == "RemittanceArchive" ? "active" : "")"
+                               href="@Url.Action("RemittanceArchive", "MedicationRequest")">
+
+                                <i class="fa-solid fa-box-archive"></i>
+                                <span>آرشیو حواله و خروجی اکسل</span>
+
+                            </a>
+                        </li>
+                    }
+
+                    @if (canSecretariat)
+                    {
+                        <li class="nav-item">
+                            <a class="nav-link @(currentAction == "Secretariat" ? "active" : "")"
+                               href="@Url.Action("Secretariat", "MedicationRequest")">
+
+                                <i class="fa-solid fa-envelope-open-text"></i>
+                                <span>کارتابل دبیرخانه</span>
+
+                            </a>
+                        </li>
+                    }
+
+                </ul>
+
+                @*<div class="medication-user-info">
+
+                        <span class="medication-user-badge">
+                            <i class="fa-solid fa-user-circle"></i>
+                            <span>@displayUserName</span>
+                        </span>
+
+                        <span class="medication-date">
+                            <i class="fa-solid fa-calendar-day"></i>
+                            <span>امروز:</span>
+                            <span dir="ltr">
+                                @(DateTime.Now.ToString("yyyy/MM/dd"))
+                            </span>
+                        </span>
+
+                    </div>*@
+
+            </div>
+
+        </div>
+
+
+    </nav>
+    <!-- Main Content Area -->
+    <main class="py-4">
+        @RenderBody()
+    </main>
+
+
+    <!-- Bootstrap JS Bundle -->
+    <script src="~/Content/Lib/bootstrap-5.3.2-dist/js/bootstrap.bundle.min.js"></script>
+ 
+    <script>
+     $(document).ready(function () {
+
+      $("#image-avatar-container").css("display", "initial");
+      $('#dialog').html('');
+      $.get("../Shared/GetMenus",   function (data) {
+
+              if (data.debugOnlog!="") {
+                  $('#ProfileMenu #loginnameAuth').html("Testing Mode").removeClass('textloading')
+                  $('#ProfileMenu #userdesc .name').html("Testing Mode").removeClass('textloading')
+                  $('#ProfileMenu #userdesc .jobdesc').html("manager").removeClass('textloading')
+                  $('#dropdown-navigation-profile-menu').remove();
+                  $('#navigation-profile-menu .fa-angle-down').remove();
+                  $('#loginnameAuth').tooltip({
+                      title: '<div>' + data.UserFullNameEn + '</div><div style="font-family:iransans;font-size:11px;">' + data.PositionNameEn + '</div>',
+                      placement: 'bottom',
+                      trigger: 'hover',
+                      html: true
+                  });
+                  $('#user-photo-container').html(`<img src="/pAMAR/Shared/UserPhoto" title="@System.Environment.MachineName"/>`).removeClass('textloading');
+                  $('#user-photo-container img').addClass('gelatine-animation').css("height", "30").css("width", "30")
+              } else {
+                  $('#ProfileMenu #loginnameAuth').html(data.UserFullNameEn).removeClass('textloading')
+                  $('#ProfileMenu #userdesc .name').html(data.UserFullNameEn).removeClass('textloading')
+                  $('#ProfileMenu #userdesc .jobdesc').html(data.PositionNameEn).removeClass('textloading')
+                  if ($('#user-photo-container') != null) {
+
+                      $('#user-photo-container').html(data.userPhoto).removeClass('textloading');
+                      $('#user-photo-container img').addClass('gelatine-animation')
+
+                  }
+              }
+
+              if ($('#today-date') != null) { $('#today-date').html(data.todayDate); }
+              if ($('#current-context-container') != null) { $('#current-context-container').html(data.currentDB); }
+              $("#image-avatar-container").css("display", "none");
+
+              if (data.notifications.length > 0) {
+                  var length = 0;
+                  $.each(data.notifications, function (index, item) {
+                      var link = ""
+                      if (item.Link != null) {
+                          link = 'href="' + item.Link + '"';
+                      }
+                      if (!item.IsChecked) {
+                          $("#ntContainer").append('<a class = clearfix  ' + link + '  onclick="checkedNotification(' + item.Id + ')">' + '<div class="img-area" [hidden]="noti.IsChecked"><i class="fa" class="item.Icon"></i></div>' + '<div class="msg-area"><div>' + item.Title + '</div><span>' + item.Date + '</span></div>' + '</a>' + '<hr />');
+                          length = length + 1;
+                      }
+                  });
+                  if (length == 0) {
+                      $("#ntNumber").append('');
+
+                  } else {
+                      $("#ntNumber").append('<span  class="notificationNumber" style="color:red;font-weight:bold;">' + length + '</span>');
+
+                  }
+                  if (length == 0) {
+                      $("#ntContainer").append('<div class = clearfix style="margin: 5px;">No Records Find</div>');
+                  }
+              }
+          });
+
+  });
+
+    </script>
+    @RenderSection("scripts", required: false)
+
+</body>
+</html>
