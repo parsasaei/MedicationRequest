@@ -106,7 +106,7 @@
     <style>
         @@page {
             size: A4 portrait;
-            margin: 16mm 14mm 16mm 14mm;
+            margin: 16mm 15mm 16mm 15mm;
         }
 
         * {
@@ -161,7 +161,7 @@
             font-size: 13px;
         }
 
-        /* صفحه پیش‌نمایش و چاپ: چیدمان ۲ ستونه × ۱۰ ردیف ≈ ۲۰ نفر در هر صفحه A4 با حاشیه استاندارد */
+        /* صفحه پیش‌نمایش و چاپ: عرض ثابت 170mm وسط‌چین با table-layout: fixed (بدون بیرون‌زدگی چپ/راست در RTL) */
         .print-sheet {
             max-width: 210mm;
             margin: 0 auto;
@@ -169,21 +169,26 @@
 
         .print-page {
             background: #ffffff;
-            padding: 12mm 10mm;
-            margin-bottom: 14px;
+            width: 190mm;
+            max-width: 100%;
+            padding: 10mm 10mm;
+            margin: 0 auto 14px auto;
             border-radius: 6px;
             box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
-            width: 100%;
-            max-width: 100%;
         }
 
-        .labels-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 2mm 3mm;
-            align-items: stretch;
+        .labels-table {
             width: 100%;
-            max-width: 100%;
+            table-layout: fixed;
+            border-collapse: separate;
+            border-spacing: 3mm 2mm;
+            direction: rtl;
+        }
+
+        .labels-table td {
+            width: 50%;
+            vertical-align: top;
+            padding: 0;
         }
 
         .label-card {
@@ -192,8 +197,7 @@
             border-radius: 4px;
             padding: 3px 5px;
             min-height: 21mm;
-            min-width: 0;
-            max-width: 100%;
+            width: 100%;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -321,8 +325,10 @@
 
             .print-page {
                 background: #ffffff;
-                padding: 5mm 4mm 5mm 4mm;
-                margin: 0;
+                width: 170mm;
+                max-width: 170mm;
+                padding: 4mm 0;
+                margin: 0 auto;
                 border-radius: 0;
                 box-shadow: none;
                 page-break-after: always;
@@ -334,9 +340,10 @@
                 break-after: auto;
             }
 
-            .labels-grid {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 2mm 3mm;
+            .labels-table {
+                width: 100%;
+                table-layout: fixed;
+                border-spacing: 3mm 2mm;
             }
 
             .label-card {
@@ -384,46 +391,99 @@
             {
                 var pageItems = Model.Skip(pageStart).Take(itemsPerPage).ToList();
                 <div class="print-page">
-                    <div class="labels-grid">
-                        @foreach (var item in pageItems)
-                        {
-                            var englishMeds = GetEnglishMedicationLines(item);
-                            <div class="label-card">
-                                <div class="label-top">
-                                    <div class="person-info">
-                                        <span class="person-code">@rowNo.</span>
-                                        <span class="person-name">@item.PersonFullName</span>
-                                        @if (item.PersonelCode.HasValue)
-                                        {
-                                            <span class="person-code">(@item.PersonelCode)</span>
-                                        }
-                                    </div>
-                                    <div class="meta-right">
-                                        <span class="location-tag">@item.DeliveryLocation</span>
-                                        <span class="wf-tag">#@item.WorkFlowHdrId</span>
-                                    </div>
-                                </div>
+                    <table class="labels-table">
+                        <colgroup>
+                            <col style="width: 50%;" />
+                            <col style="width: 50%;" />
+                        </colgroup>
+                        <tbody>
+                            @for (int i = 0; i < pageItems.Count; i += 2)
+                            {
+                                var leftItem = pageItems[i];
+                                var leftNo = rowNo++;
+                                var rightItem = (i + 1 < pageItems.Count) ? pageItems[i + 1] : null;
+                                var rightNo = rightItem != null ? rowNo++ : 0;
 
-                                <div class="meds-list">
-                                    @for (int m = 0; m < englishMeds.Count; m++)
-                                    {
-                                        <span class="med-pill">@englishMeds[m]</span>
-                                        if (m < englishMeds.Count - 1)
-                                        {
-                                            <span class="med-sep">&bull;</span>
-                                        }
-                                    }
-                                </div>
+                                <tr>
+                                    <td>
+                                        @{ var englishMeds1 = GetEnglishMedicationLines(leftItem); }
+                                        <div class="label-card">
+                                            <div class="label-top">
+                                                <div class="person-info">
+                                                    <span class="person-code">@leftNo.</span>
+                                                    <span class="person-name">@leftItem.PersonFullName</span>
+                                                    @if (leftItem.PersonelCode.HasValue)
+                                                    {
+                                                        <span class="person-code">(@leftItem.PersonelCode)</span>
+                                                    }
+                                                </div>
+                                                <div class="meta-right">
+                                                    <span class="location-tag">@leftItem.DeliveryLocation</span>
+                                                    <span class="wf-tag">#@leftItem.WorkFlowHdrId</span>
+                                                </div>
+                                            </div>
 
-                                <div class="label-footer">
-                                    <span>حواله: @item.RemittanceNumber</span>
-                                    <span>جمع اقلام: @item.TotalItemsCount</span>
-                                    <span>@item.IssuedDateShamsi</span>
-                                </div>
-                            </div>
-                            rowNo++;
-                        }
-                    </div>
+                                            <div class="meds-list">
+                                                @for (int m = 0; m < englishMeds1.Count; m++)
+                                                {
+                                                    <span class="med-pill">@englishMeds1[m]</span>
+                                                    if (m < englishMeds1.Count - 1)
+                                                    {
+                                                        <span class="med-sep">&bull;</span>
+                                                    }
+                                                }
+                                            </div>
+
+                                            <div class="label-footer">
+                                                <span>حواله: @leftItem.RemittanceNumber</span>
+                                                <span>جمع اقلام: @leftItem.TotalItemsCount</span>
+                                                <span>@leftItem.IssuedDateShamsi</span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        @if (rightItem != null)
+                                        {
+                                            var englishMeds2 = GetEnglishMedicationLines(rightItem);
+                                            <div class="label-card">
+                                                <div class="label-top">
+                                                    <div class="person-info">
+                                                        <span class="person-code">@rightNo.</span>
+                                                        <span class="person-name">@rightItem.PersonFullName</span>
+                                                        @if (rightItem.PersonelCode.HasValue)
+                                                        {
+                                                            <span class="person-code">(@rightItem.PersonelCode)</span>
+                                                        }
+                                                    </div>
+                                                    <div class="meta-right">
+                                                        <span class="location-tag">@rightItem.DeliveryLocation</span>
+                                                        <span class="wf-tag">#@rightItem.WorkFlowHdrId</span>
+                                                    </div>
+                                                </div>
+
+                                                <div class="meds-list">
+                                                    @for (int m = 0; m < englishMeds2.Count; m++)
+                                                    {
+                                                        <span class="med-pill">@englishMeds2[m]</span>
+                                                        if (m < englishMeds2.Count - 1)
+                                                        {
+                                                            <span class="med-sep">&bull;</span>
+                                                        }
+                                                    }
+                                                </div>
+
+                                                <div class="label-footer">
+                                                    <span>حواله: @rightItem.RemittanceNumber</span>
+                                                    <span>جمع اقلام: @rightItem.TotalItemsCount</span>
+                                                    <span>@rightItem.IssuedDateShamsi</span>
+                                                </div>
+                                            </div>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
                 </div>
             }
         }
