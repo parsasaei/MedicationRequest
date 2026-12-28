@@ -571,6 +571,38 @@ namespace AMARPRJ.Controllers
                 .OrderByDescending(x => x)
                 .ToList();
 
+            // بارگذاری لیست کل پرسنل در لود اولیه صفحه جهت فیلتر سریع سمت کلاینت (بدون درخواست مجدد به سرور)
+            if (!Request.IsAjaxRequest())
+            {
+                var allPersons = (_personService.GetAllPerson() ?? new List<PersonDTO>())
+                    .Select(p =>
+                    {
+                        var fullName = !string.IsNullOrWhiteSpace(p.FullName)
+                            ? p.FullName.Trim()
+                            : $"{p.FirstName} {p.LastName}".Trim();
+                        var codeStr = Convert.ToString(p.PersonelCode) ?? string.Empty;
+                        int parsedCode;
+                        int? personelCode = int.TryParse(codeStr, out parsedCode) && parsedCode > 0 ? parsedCode : (int?)null;
+                        var safeName = string.IsNullOrWhiteSpace(fullName) ? "نامشخص" : fullName;
+
+                        return new
+                        {
+                            id = p.PersonId,
+                            code = personelCode.HasValue ? personelCode.Value.ToString() : string.Empty,
+                            name = safeName,
+                            text = (personelCode.HasValue ? personelCode.Value + " - " : string.Empty) + safeName
+                        };
+                    })
+                    .OrderBy(x => x.name)
+                    .ToList();
+
+                var serializer = new System.Web.Script.Serialization.JavaScriptSerializer
+                {
+                    MaxJsonLength = int.MaxValue
+                };
+                ViewBag.AllPersonsJson = serializer.Serialize(allPersons);
+            }
+
             ViewBag.Locations = _medicationService.GetDeliveryLocations();
             ViewBag.Filter = filter;
             ViewBag.HasPersonFilter = hasPersonFilter;
