@@ -1,4 +1,5 @@
 ﻿@model List<AMAR.Application.Contract.HR.DTO.MedicationPackagingSlipDTO>
+@using System.Text.RegularExpressions
 @{
     Layout = null;
     Response.ContentType = "text/html; charset=utf-8";
@@ -10,6 +11,88 @@
     var batchNo = (firstItem != null && !string.IsNullOrEmpty(firstItem.RemittanceNumber)) ? firstItem.RemittanceNumber : "All";
     var issuedDate = (firstItem != null && !string.IsNullOrEmpty(firstItem.IssuedDateShamsi)) ? firstItem.IssuedDateShamsi : "-";
     var totalPackages = Model != null ? Model.Count : 0;
+    var estimatedPages = totalPackages > 0 ? (int)Math.Ceiling(totalPackages / 20.0) : 0;
+}
+@functions {
+    // استخراج صرفاً بخش انگلیسی نام دارو (با حفظ دوز و فرم دارویی انگلیسی)
+    public static string ExtractEnglishDrugName(string rawName)
+    {
+        if (string.IsNullOrWhiteSpace(rawName))
+            return string.Empty;
+
+        // اگر هیچ حرف انگلیسی وجود نداشت، متن اصلی برگردانده شود تا خالی نماند
+        if (!Regex.IsMatch(rawName, "[A-Za-z]"))
+            return rawName.Trim();
+
+        string cleaned = rawName;
+
+        // ۱. حذف پرانتزهایی که صرفاً شامل متن فارسی/عربی هستند (بدون حروف انگلیسی)
+        cleaned = Regex.Replace(cleaned, @"\([^A-Za-z\)]*[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF][^A-Za-z\)]*\)", " ");
+
+        // ۲. حذف بخش‌های فارسی/عربی به همراه اعداد و علائم چسبیده به آن‌ها قبل از متن انگلیسی یا انتهای رشته
+        cleaned = Regex.Replace(cleaned, @"[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF][\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF\u200C\u200F\s\d\u06F0-\u06F9\u0660-\u0669.,:/\-–—|]*", " ");
+
+        // ۳. حذف جداکننده‌های اضافی ابتدا و انتهای رشته
+        cleaned = cleaned.Trim(' ', '-', '–', '—', '/', '\\', '|', ':', '،', ',', ';', '.');
+
+        // ۴. اگر کل نام انگلیسی داخل یک جفت پرانتز بیرونی قرار داشت، پرانتز بیرونی حذف شود
+        while (cleaned.StartsWith("(") && cleaned.EndsWith(")") && cleaned.IndexOf(')', 1) == cleaned.Length - 1)
+        {
+            cleaned = cleaned.Substring(1, cleaned.Length - 2).Trim();
+        }
+
+        // حذف پرانتز باز یا بسته نامتقارن در ابتدا یا انتها
+        if (cleaned.StartsWith("(") && !cleaned.Contains(")"))
+            cleaned = cleaned.TrimStart('(').Trim();
+        if (cleaned.EndsWith(")") && !cleaned.Contains("("))
+            cleaned = cleaned.TrimEnd(')').Trim();
+
+        // ۵. یکدست‌سازی فاصله‌ها
+        cleaned = Regex.Replace(cleaned, @"\s{2,}", " ").Trim();
+
+        return string.IsNullOrWhiteSpace(cleaned) ? rawName.Trim() : cleaned;
+    }
+
+    // ساخت لیست داروهای انگلیسی هر فرد به همراه تعداد
+    public static List<string> GetEnglishMedicationLines(AMAR.Application.Contract.HR.DTO.MedicationPackagingSlipDTO slip)
+    {
+        var result = new List<string>();
+        if (slip == null)
+            return result;
+
+        if (slip.Items != null && slip.Items.Any())
+        {
+            foreach (var line in slip.Items)
+            {
+                var engName = ExtractEnglishDrugName(line.ProductName);
+                result.Add(string.Format("{0} (x{1})", engName, line.Qty));
+            }
+            return result;
+        }
+
+        if (!string.IsNullOrWhiteSpace(slip.MedicationsSummary))
+        {
+            var parts = slip.MedicationsSummary.Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (var part in parts)
+            {
+                var trimmed = part.Trim();
+                var qtyMatch = Regex.Match(trimmed, @"\((\d+)\s*عدد\)\s*$");
+                string qtySuffix = string.Empty;
+                string namePart = trimmed;
+
+                if (qtyMatch.Success)
+                {
+                    qtySuffix = " (x" + qtyMatch.Groups[1].Value + ")";
+                    namePart = trimmed.Substring(0, qtyMatch.Index).Trim();
+                }
+
+                var engName = ExtractEnglishDrugName(namePart);
+                result.Add(engName + qtySuffix);
+            }
+        }
+
+        return result;
+    }
 }
 
 <!DOCTYPE html>
@@ -20,136 +103,213 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>چاپ برچسب‌های بسته‌بندی دارو - حواله @batchNo</title>
 
-    <!-- فونت وزیرمتن فارسی -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-
     <style>
+        @@page {
+            size: A4 portrait;
+            margin: 6mm;
+        }
+
         * {
             box-sizing: border-box;
-            font-family: 'Vazirmatn', Tahoma, Arial, sans-serif;
+            font-family: Tahoma, Arial, sans-serif;
         }
 
         body {
             margin: 0;
-            padding: 20px;
+            padding: 12px;
             background-color: #f1f5f9;
             direction: rtl;
+            color: #0f172a;
         }
 
         .no-print {
+            max-width: 210mm;
+            margin: 0 auto 14px auto;
             background: #ffffff;
-            padding: 15px 25px;
-            margin-bottom: 25px;
+            padding: 12px 18px;
             border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
             display: flex;
             align-items: center;
             justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
         }
 
         .btn-print {
             background: #2563eb;
             color: #ffffff;
             border: none;
-            padding: 10px 24px;
-            font-size: 15px;
+            padding: 8px 20px;
+            font-size: 13px;
             font-weight: 700;
             border-radius: 6px;
             cursor: pointer;
         }
 
+        .btn-close-win {
+            padding: 8px 16px;
+            margin-right: 6px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        /* صفحه پیش‌نمایش و چاپ: چیدمان ۲ ستونه × ۱۰ ردیف ≈ ۲۰ نفر در هر صفحه A4 */
+        .print-sheet {
+            max-width: 210mm;
+            margin: 0 auto;
+        }
+
         .labels-grid {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
-            gap: 20px;
+            gap: 4px 6px;
+            align-items: stretch;
         }
 
         .label-card {
             background: #ffffff;
-            border: 2px dashed #0284c7;
-            border-radius: 12px;
-            padding: 18px 22px;
+            border: 1px dashed #0284c7;
+            border-radius: 5px;
+            padding: 4px 7px;
+            min-height: 25.5mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
             page-break-inside: avoid;
-            position: relative;
+            break-inside: avoid;
+            overflow: hidden;
         }
 
-        .label-header {
+        .label-top {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            border-bottom: 2px solid #e2e8f0;
-            padding-bottom: 8px;
-            margin-bottom: 12px;
+            gap: 4px;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 2px;
+            margin-bottom: 3px;
         }
 
-        .title {
-            font-weight: 800;
-            font-size: 14px;
-            color: #0369a1;
-        }
-
-        .meta {
-            font-size: 12px;
-            color: #64748b;
+        .person-info {
+            display: flex;
+            align-items: baseline;
+            gap: 5px;
+            min-width: 0;
+            flex-wrap: wrap;
         }
 
         .person-name {
-            font-size: 22px;
-            font-weight: 900;
+            font-size: 10.5px;
+            font-weight: 700;
             color: #0f172a;
-            margin-bottom: 8px;
+            white-space: nowrap;
         }
 
-        .details-row {
+        .person-code {
+            font-size: 9px;
+            color: #475569;
+            font-family: Consolas, Tahoma, monospace;
+            white-space: nowrap;
+        }
+
+        .meta-right {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .location-tag {
+            font-size: 8.5px;
+            font-weight: 700;
+            color: #b91c1c;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            border-radius: 3px;
+            padding: 0 4px;
+            white-space: nowrap;
+        }
+
+        .wf-tag {
+            font-size: 8px;
+            color: #64748b;
+            font-family: Consolas, Tahoma, monospace;
+            white-space: nowrap;
+        }
+
+        .meds-list {
+            direction: ltr;
+            text-align: left;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 8.5px;
+            line-height: 1.35;
+            color: #1e293b;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 3px;
+            padding: 3px 5px;
+            flex-grow: 1;
+            word-break: break-word;
+        }
+
+        .med-pill {
+            display: inline;
+            font-weight: 600;
+        }
+
+        .med-sep {
+            color: #94a3b8;
+            margin: 0 3px;
+            font-weight: 700;
+        }
+
+        .label-footer {
             display: flex;
             justify-content: space-between;
-            margin-bottom: 12px;
-            background: #f8fafc;
-            padding: 8px 12px;
-            border-radius: 6px;
-        }
-
-        .location-highlight {
-            font-size: 17px;
-            font-weight: 800;
-            color: #b91c1c;
-        }
-
-        .meds-box {
-            background: #fefce8;
-            border: 1px solid #fef08a;
-            border-radius: 6px;
-            padding: 10px;
-            font-size: 13px;
-            line-height: 1.7;
-            color: #713f12;
-            margin-top: 8px;
-        }
-
-        .meds-title {
-            font-weight: 700;
-            margin-bottom: 4px;
-            color: #854d0e;
+            align-items: center;
+            margin-top: 2px;
+            font-size: 7.5px;
+            color: #64748b;
         }
 
         @@media print {
             body {
-                background: none;
+                background: #ffffff;
                 padding: 0;
             }
 
             .no-print {
-                display: none;
+                display: none !important;
+            }
+
+            .print-sheet {
+                max-width: 100%;
+                width: 100%;
             }
 
             .labels-grid {
-                gap: 15px;
+                gap: 3px 5px;
             }
 
             .label-card {
-                border: 2px solid #000000;
+                border: 1px solid #334155;
+                min-height: 25.5mm;
+                padding: 3.5px 6px;
+            }
+
+            .meds-list {
+                background: #ffffff;
+                border-color: #cbd5e1;
+            }
+
+            .location-tag {
+                background: #ffffff;
+                border-color: #94a3b8;
+                color: #000000;
             }
         }
     </style>
@@ -157,51 +317,63 @@
 <body>
 
     <div class="no-print">
-        <div>
+        <div style="font-size: 13px;">
             <strong>برچسب‌های بسته‌بندی دارو - حواله شماره: @batchNo</strong>
-            <span style="margin-right: 15px; color: #64748b;">تعداد بسته‌ها: @totalPackages نفر | تاریخ حواله: @issuedDate</span>
+            <span style="margin-right: 12px; color: #64748b;">
+                تعداد بسته‌ها: <strong>@totalPackages</strong> نفر | حدود <strong>@estimatedPages</strong> صفحه (۲۰ نفر در هر صفحه) | تاریخ: @issuedDate
+            </span>
         </div>
         <div>
-            <button class="btn-print" onclick="window.print();">🖨 چاپ برچسب‌ها</button>
-            <button onclick="window.close();" style="padding: 10px 18px; margin-right: 8px; border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; cursor: pointer;">بستن</button>
+            <button class="btn-print" onclick="window.print();">چاپ برچسب‌ها</button>
+            <button class="btn-close-win" onclick="window.close();">بستن</button>
         </div>
     </div>
 
-    <div class="labels-grid">
-        @if (Model != null)
-        {
-            foreach (var item in Model)
+    <div class="print-sheet">
+        <div class="labels-grid">
+            @if (Model != null && Model.Any())
             {
-                <div class="label-card">
-                    <div class="label-header">
-                        <span class="title">📦 برچسب تحویل داروی پرسنل</span>
-                        <span class="meta">فرآیند: <strong>#@item.WorkFlowHdrId</strong></span>
-                    </div>
+                int rowNo = 1;
+                foreach (var item in Model)
+                {
+                    var englishMeds = GetEnglishMedicationLines(item);
+                    <div class="label-card">
+                        <div class="label-top">
+                            <div class="person-info">
+                                <span class="person-code">@rowNo.</span>
+                                <span class="person-name">@item.PersonFullName</span>
+                                @if (item.PersonelCode.HasValue)
+                                {
+                                    <span class="person-code">(@item.PersonelCode)</span>
+                                }
+                            </div>
+                            <div class="meta-right">
+                                <span class="location-tag">@item.DeliveryLocation</span>
+                                <span class="wf-tag">#@item.WorkFlowHdrId</span>
+                            </div>
+                        </div>
 
-                    <div class="person-name">@item.PersonFullName</div>
+                        <div class="meds-list">
+                            @for (int m = 0; m < englishMeds.Count; m++)
+                            {
+                                <span class="med-pill">@englishMeds[m]</span>
+                                if (m < englishMeds.Count - 1)
+                                {
+                                    <span class="med-sep">&bull;</span>
+                                }
+                            }
+                        </div>
 
-                    <div class="details-row">
-                        <div>کد پرسنلی: <strong>@item.PersonelCode</strong></div>
-                        <div>محل تحویل: <span class="location-highlight">@item.DeliveryLocation</span></div>
-                    </div>
-
-                    <div class="meds-box">
-                        <div class="meds-title">محتویات دارویی بسته (@item.TotalItemsCount قلم):</div>
-                        <div>
-                            @Html.Raw(
-                                System.Web.HttpUtility.HtmlEncode(item.MedicationsSummary)
-                                    .Replace("|", "<br />")
-                            )
+                        <div class="label-footer">
+                            <span>حواله: @item.RemittanceNumber</span>
+                            <span>جمع اقلام: @item.TotalItemsCount</span>
+                            <span>@item.IssuedDateShamsi</span>
                         </div>
                     </div>
-
-                    <div style="margin-top: 10px; display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8;">
-                        <span>شماره حواله: @item.RemittanceNumber</span>
-                        <span>تاریخ: @item.IssuedDateShamsi</span>
-                    </div>
-                </div>
+                    rowNo++;
+                }
             }
-        }
+        </div>
     </div>
 
 </body>
