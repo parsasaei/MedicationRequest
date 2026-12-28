@@ -520,8 +520,47 @@ namespace AMARPRJ.Controllers
                 return RedirectToAction("AccessDenied", "AccessPolicy", new { accessName = ACCESS_SECRETARIAT });
             }
 
-            var issuedList = _medicationService.GetSecretariatRequests(filter);
+            filter = filter ?? new SecretariatSearchFilterDTO();
+
+            // آمار کلی اقلام آماده تحویل جهت کارت‌های آماری بالای صفحه
+            var allIssued = _medicationService.GetSecretariatRequests(new SecretariatSearchFilterDTO { DeliveryLocation = filter.DeliveryLocation });
+            ViewBag.TotalIssuedCount = allIssued.Count;
+            ViewBag.TotalIssuedPersonsCount = allIssued.Select(x => x.PersonId).Distinct().Count();
+
+            bool hasPersonFilter = (filter.PersonId.HasValue && filter.PersonId.Value > 0) ||
+                                   filter.PersonelCode.HasValue ||
+                                   !string.IsNullOrWhiteSpace(filter.FullName);
+
+            // لیست داروهای آماده تحویل فقط پس از انتخاب/فیلتر پرسنل نمایش داده می‌شود
+            var issuedList = hasPersonFilter
+                ? _medicationService.GetSecretariatRequests(filter)
+                : new List<MedicationRequestDTO>();
+
             var deliveredList = _medicationService.GetDeliveredRequests(filter);
+
+            // تعیین مشخصات پرسنل انتخاب شده جهت پیش‌فرض فیلد «تحویل به» در مودال
+            int? selectedPersonId = filter.PersonId;
+            string selectedPersonDisplay = string.Empty;
+
+            if (selectedPersonId.HasValue && selectedPersonId.Value > 0)
+            {
+                var personDto = _personService.GetPersonById(selectedPersonId.Value);
+                if (personDto != null)
+                {
+                    var fullName = !string.IsNullOrWhiteSpace(personDto.FullName)
+                        ? personDto.FullName.Trim()
+                        : $"{personDto.FirstName} {personDto.LastName}".Trim();
+                    var codeStr = Convert.ToString(personDto.PersonelCode) ?? string.Empty;
+                    int parsedCode;
+                    selectedPersonDisplay = (int.TryParse(codeStr, out parsedCode) && parsedCode > 0 ? parsedCode + " - " : "") + fullName;
+                }
+            }
+            else if (issuedList.Any())
+            {
+                var first = issuedList.First();
+                selectedPersonId = first.PersonId;
+                selectedPersonDisplay = (first.PersonelCode.HasValue ? first.PersonelCode.Value + " - " : "") + (first.FullName ?? string.Empty);
+            }
 
             // استخراج سال‌های موجود جهت فیلتر خروجی اکسل فصلی
             var allDeliveredForSeasons = _medicationService.GetDeliveredRequestsForSeasonalExport();
@@ -533,7 +572,10 @@ namespace AMARPRJ.Controllers
                 .ToList();
 
             ViewBag.Locations = _medicationService.GetDeliveryLocations();
-            ViewBag.Filter = filter ?? new SecretariatSearchFilterDTO();
+            ViewBag.Filter = filter;
+            ViewBag.HasPersonFilter = hasPersonFilter;
+            ViewBag.SelectedPersonId = selectedPersonId;
+            ViewBag.SelectedPersonDisplay = selectedPersonDisplay;
             ViewBag.DefaultWFFieldId = DEFAULT_DELIVERY_WF_FIELD_ID;
             ViewBag.DeliveredList = deliveredList;
             ViewBag.AvailableYears = availableYears;

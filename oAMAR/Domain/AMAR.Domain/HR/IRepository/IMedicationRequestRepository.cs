@@ -20,8 +20,8 @@ namespace AMAR.Domain.HR.IRepository
 
         // متدهای دبیرخانه (اطلاعات شخص با Include لود می‌شود)
         List<MedicationRequest> GetIssuedRequests();
-        List<MedicationRequest> GetIssuedRequestsWithPerson(int? personelCode = null, string fullName = null, string deliveryLocation = null);
-        List<MedicationRequest> GetDeliveredRequestsWithPerson(int? personelCode = null, string fullName = null, string deliveryLocation = null);
+        List<MedicationRequest> GetIssuedRequestsWithPerson(int? personelCode = null, string fullName = null, string deliveryLocation = null, int? personId = null);
+        List<MedicationRequest> GetDeliveredRequestsWithPerson(int? personelCode = null, string fullName = null, string deliveryLocation = null, int? personId = null);
         void DeliverMedications(List<int> selectedMedicationRequestIds, string userName, int deliveryWFFieldId, int? receiverPersonId = null, string receiverFullName = null, int? receiverPersonelCode = null);
         List<string> GetDeliveryLocations();
 

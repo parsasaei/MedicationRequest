@@ -147,7 +147,8 @@ namespace AMAR.Application.HR.Service
             var list = _repository.GetIssuedRequestsWithPerson(
                 filter?.PersonelCode,
                 filter?.FullName,
-                filter?.DeliveryLocation
+                filter?.DeliveryLocation,
+                filter?.PersonId
             );
 
             return list.Select(MedicationRequestMapper.ToDTO).ToList();
@@ -158,7 +159,8 @@ namespace AMAR.Application.HR.Service
             var list = _repository.GetDeliveredRequestsWithPerson(
                 filter?.PersonelCode,
                 filter?.FullName,
-                filter?.DeliveryLocation
+                filter?.DeliveryLocation,
+                filter?.PersonId
             );
 
             return list.Select(MedicationRequestMapper.ToDTO).ToList();

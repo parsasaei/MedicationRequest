@@ -80,6 +80,7 @@ namespace AMAR.Application.Contract.HR.DTO
     /// </summary>
     public class SecretariatSearchFilterDTO
     {
+        public int? PersonId { get; set; }
         public int? PersonelCode { get; set; }
         public string FullName { get; set; }
         public string DeliveryLocation { get; set; }

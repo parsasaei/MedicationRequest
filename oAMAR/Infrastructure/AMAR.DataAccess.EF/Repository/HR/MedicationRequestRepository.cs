@@ -254,11 +254,16 @@ namespace AMAR.DataAccess.EF.Repository.HR
         /// <summary>
         /// واکشی داروهای حواله شده به همراه اطلاعات Person از طریق Include مستقیم EF
         /// </summary>
-        public List<MedicationRequest> GetIssuedRequestsWithPerson(int? personelCode = null, string fullName = null, string deliveryLocation = null)
+        public List<MedicationRequest> GetIssuedRequestsWithPerson(int? personelCode = null, string fullName = null, string deliveryLocation = null, int? personId = null)
         {
             var query = _context.MedicationRequests.Include(x => x.Product)
                 .Include(x => x.Person)
                 .Where(x => x.Status == (int)MedicationStatus.Issued);
+
+            if (personId.HasValue && personId.Value > 0)
+            {
+                query = query.Where(x => x.PersonId == personId.Value);
+            }
 
             if (personelCode.HasValue)
             {
@@ -281,13 +286,18 @@ namespace AMAR.DataAccess.EF.Repository.HR
         /// <summary>
         /// واکشی داروهای تحویل شده به همراه تاریخ و لاگ تحویل و اطلاعات Person
         /// </summary>
-        public List<MedicationRequest> GetDeliveredRequestsWithPerson(int? personelCode = null, string fullName = null, string deliveryLocation = null)
+        public List<MedicationRequest> GetDeliveredRequestsWithPerson(int? personelCode = null, string fullName = null, string deliveryLocation = null, int? personId = null)
         {
             var query = _context.MedicationRequests
                 .Include(x => x.Product)
                 .Include(x => x.Person)
                 .Include(x => x.ReceiverPerson)
                 .Where(x => x.Status == (int)MedicationStatus.Delivered);
+
+            if (personId.HasValue && personId.Value > 0)
+            {
+                query = query.Where(x => x.PersonId == personId.Value);
+            }
 
             if (personelCode.HasValue)
             {
